@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wheel Runner - Apple II Edition</title>
+  <style>
+    :root { --green:#69ff88; --amber:#ffb95c; --ink:#081009; }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      background:#080a08; color:var(--green); font-family:"Courier New",monospace;
+      overflow:hidden;
+    }
+    body:before {
+      content:""; position:fixed; inset:0; pointer-events:none;
+      background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,rgba(255,255,255,.025) 2px 4px);
+      z-index:5;
+    }
+    .cabinet {
+      width:min(920px,94vw); aspect-ratio:16/10;
+      border:2px solid var(--green); border-radius:14px; padding:18px;
+      background:linear-gradient(145deg,#101610,#050705);
+      box-shadow:0 0 32px rgba(105,255,136,.12),inset 0 0 38px rgba(105,255,136,.05);
+    }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    h1 { font-size:clamp(16px,3vw,30px); margin:0; letter-spacing:.08em; text-shadow:0 0 10px var(--green); }
+    .disk { color:var(--amber); text-decoration:none; border:1px solid var(--amber); padding:7px 10px; font-size:12px; }
+    canvas { width:100%; height:calc(100% - 74px); display:block; image-rendering:pixelated; border:1px solid #2a502f; background:#020602; }
+    .controls { display:flex; justify-content:space-between; height:34px; align-items:end; font-size:12px; }
+    @media (max-width:600px) { .cabinet{aspect-ratio:10/14}.controls{font-size:10px}.disk{font-size:9px} }
+  </style>
+</head>
+<body>
+  <main class="cabinet">
+    <header><h1>WHEEL RUNNER // APPLE II</h1><a class="disk" href="wheel_runner.dsk" download>DISK: WHEEL_RUNNER.DSK</a></header>
+    <canvas id="game" width="280" height="192" aria-label="Wheel Runner game"></canvas>
+    <div class="controls"><span>← → MOVE &nbsp; Z / W JUMP</span><span id="status">READY</span></div>
+  </main>
+  <script>
+    const c=document.getElementById('game'),x=c.getContext('2d');
+    x.imageSmoothingEnabled=false;
+    const keys={};
+    addEventListener('keydown',e=>{
+      keys[e.key.toLowerCase()]=true;
+      if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+    });
+    addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+    let rider={x:38,y:128,vx:0,vy:0,ground:true,alive:true};
+    let scroll=0,score=0,best=0,trail=[];
+    const ramp=i=>152-Math.round(20*Math.sin(i/13))-Math.round(8*Math.sin(i/5));
+    function reset(){rider={x:38,y:128,vx:0,vy:0,ground:true,alive:true};scroll=0;score=0;trail=[];}
+    function jump(){if(rider.ground){rider.vy=-3.7;rider.ground=false;}}
+    function update(){
+      if(!rider.alive){if(keys.r||keys.enter)reset();return;}
+      if(keys.arrowright||keys.d)rider.vx+=.18;
+      if(keys.arrowleft||keys.a)rider.vx-=.18;
+      if(keys.z||keys.w||keys[' '])jump();
+      rider.vx*=.94;rider.vx=Math.max(-1.8,Math.min(2.2,rider.vx));
+      rider.x+=rider.vx;rider.x=Math.max(8,Math.min(90,rider.x));
+      if(rider.vx>0)scroll+=rider.vx*.62;
+      rider.vy+=.24;rider.y+=rider.vy;
+      const world=Math.floor(rider.x+scroll);
+      const ground=ramp(world);
+      if(rider.y+10>=ground){rider.y=ground-10;rider.vy=0;rider.ground=true;}
+      const spike=(world+37)%53;
+      if(spike<3&&rider.y+7>ground-8)rider.alive=false;
+      if(rider.alive){score=Math.floor(scroll/3);best=Math.max(best,score);trail.push([rider.x,rider.y]);if(trail.length>12)trail.shift();}
+      document.getElementById('status').textContent=rider.alive?`DIST ${String(score).padStart(4,'0')}  BEST ${String(best).padStart(4,'0')}`:'CRASH - R/ENTER';
+    }
+    function draw(){
+      x.fillStyle='#020602';x.fillRect(0,0,280,192);
+      x.fillStyle='#69ff88';
+      x.font='8px monospace';x.fillText('APPLE II SYSTEM 1.0',8,12);
+      for(let px=0;px<280;px+=2){
+        const g=ramp(Math.floor(px+scroll));
+        x.fillRect(px,g,2,192-g);
+        x.fillStyle='#baffbf';x.fillRect(px,g,2,1);x.fillStyle='#69ff88';
+      }
+      trail.forEach((p,i)=>{x.globalAlpha=i/20;x.fillRect(p[0],p[1],1,1);});x.globalAlpha=1;
+      for(let i=0;i<100;i++){
+        const wx=i*53+37, sx=wx-scroll;
+        if(sx>-10&&sx<290){const gy=ramp(wx);x.fillStyle='#ffb95c';x.beginPath();x.moveTo(sx,gy);x.lineTo(sx+8,gy);x.lineTo(sx+4,gy-9);x.fill();}
+      }
+      x.fillStyle=rider.alive?'#69ff88':'#ffb95c';
+      x.fillRect(rider.x-3,rider.y-5,17,5);x.fillRect(rider.x+10,rider.y-13,3,9);
+      x.beginPath();x.arc(rider.x,rider.y+8,5,0,7);x.strokeStyle='#69ff88';x.stroke();
+      x.beginPath();x.arc(rider.x+12,rider.y+8,5,0,7);x.stroke();
+      requestAnimationFrame(loop);
+    }
+    function loop(){update();draw();}
+    loop();
+  </script>
+</body>
+</html>
